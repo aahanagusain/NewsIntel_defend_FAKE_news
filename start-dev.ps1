@@ -3,7 +3,10 @@
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Get-Location }
 $backendPath = Join-Path $scriptDir "backend"
 $frontendPath = Join-Path $scriptDir "frontend"
-$pythonExe = "c:\Users\soura\Desktop\Fake-News-Detection-System-main\backend\venv310\Scripts\python.exe"
+$pythonExe = Join-Path $scriptDir ".venv\Scripts\python.exe"
+if (-not (Test-Path $pythonExe)) {
+    $pythonExe = "python"
+}
 
 Write-Host "🚀 Starting dEFEND Backend Server on Port 5001..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:PYTHONPATH='$scriptDir;$backendPath'; cd '$backendPath'; & '$pythonExe' app.py"

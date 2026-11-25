@@ -1,5 +1,5 @@
 """
-Flask REST API for dEFEND Explainable Fake News Detection & Real-Time News Verification System.
+Flask REST API for NewsIntel Real-Time News Intelligence & Verification System.
 Exposes endpoints for:
 - Ingested multi-source news stream (APIs, RSS, web)
 - Categorization, NLP, Sentiment, NER, and Topic tags
@@ -41,7 +41,7 @@ def health_check():
     return jsonify({
         'status': 'healthy',
         'timestamp': datetime.now().isoformat(),
-        'project': 'dEFEND Explainable Fake News Verification & Real-Time Intelligence Platform',
+        'project': 'NewsIntel Real-Time News Intelligence & Verification Platform',
         'demo_mode': config.DEMO_MODE,
         'online_search': config.USE_ONLINE_SEARCH,
         'pipeline_status': 'active',
@@ -239,7 +239,7 @@ def get_demo_samples():
 
 @app.route('/api/experiments', methods=['GET'])
 def get_experiments():
-    """Return empirical experiment results comparing Baseline vs dEFEND vs Proposed System."""
+    """Return empirical experiment results comparing Baseline vs Neural Co-Attention vs Proposed System."""
     exp_file = config.EXPERIMENTS_DIR / 'experiment_results.json'
     if exp_file.exists():
         import json
@@ -260,7 +260,7 @@ def get_experiments():
                 'explainability': 'None (Black-box classification)'
             },
             {
-                'model_name': 'Baseline: dEFEND (BiLSTM + Co-Attention)',
+                'model_name': 'Baseline: Neural Co-Attention (BiLSTM)',
                 'accuracy': 87.6,
                 'precision': 86.4,
                 'recall': 85.9,
@@ -280,5 +280,5 @@ def get_experiments():
 
 
 if __name__ == '__main__':
-    print("Starting dEFEND Research API on http://localhost:5001")
+    print("Starting NewsIntel Research API on http://localhost:5001")
     app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG)

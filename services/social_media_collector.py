@@ -167,6 +167,15 @@ class RedditCollector:
                     f"Source: {url_field}"
                 )
 
+                preview = (
+                    post.get("preview", {})
+                    .get("images", [{}])[0]
+                    .get("source", {})
+                    .get("url", "")
+                )
+                thumb = post.get("thumbnail") or ""
+                image = preview or (thumb if str(thumb).startswith("http") else "")
+
                 articles.append({
                     "title":     title,
                     "content":   content,
@@ -174,6 +183,7 @@ class RedditCollector:
                     "author":    f"u/{author}",
                     "category":  category,
                     "url":       url_field,
+                    "image_url": image,
                     "timestamp": datetime.utcfromtimestamp(created).isoformat(),
                     "_origin":   "reddit",
                 })
@@ -264,6 +274,7 @@ class NewsAPICollector:
                     "author":    author,
                     "category":  internal_category,
                     "url":       url,
+                    "image_url": art.get("urlToImage") or "",
                     "timestamp": pub_at,
                     "_origin":   "newsapi",
                 })
@@ -393,6 +404,7 @@ class IndianNewsAPICollector:
                         "author":    author,
                         "category":  internal_cat,
                         "url":       url,
+                        "image_url": art.get("image_url") or "",
                         "timestamp": pub_at,
                         "_origin":   "newsdata",
                     })
@@ -448,6 +460,7 @@ class IndianNewsAPICollector:
                         "author":    "Staff Reporter",
                         "category":  internal_cat,
                         "url":       url,
+                        "image_url": art.get("image") or "",
                         "timestamp": pub_at,
                         "_origin":   "gnews",
                     })
@@ -516,6 +529,7 @@ class IndianNewsAPICollector:
                     "author":    author,
                     "category":  internal_cat,
                     "url":       url,
+                    "image_url": art.get("image") or "",
                     "timestamp": pub_at,
                     "_origin":   "currents",
                 })

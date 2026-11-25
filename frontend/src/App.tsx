@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { IndiaPoliticalMapBg } from './IndiaPoliticalMapBg';
+import { LightRays } from './LightRays';
+import { HomeView } from './HomeView';
+import { NewsPhoto } from './newsImage';
 
 const API_BASE_URL = 'http://localhost:5001/api';
 
@@ -33,14 +35,31 @@ export default function App() {
   const [sourceStatus, setSourceStatus] = useState<Record<string, any>>({});
 
   // --- Preferences & Customization State ---
-  const [userPrefs, setUserPrefs] = useState<any>({
-    active_categories: ALL_CATEGORIES,
-    alert_sensitivity: 'Medium',
-    min_risk_alert: 60,
-    enable_breaking_alerts: true
+  const [userPrefs, setUserPrefs] = useState<any>(() => {
+    const saved = localStorage.getItem('newsIntel_prefs');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return {
+          active_categories: ALL_CATEGORIES,
+          alert_sensitivity: 'Medium',
+          min_risk_alert: 60,
+          enable_breaking_alerts: true
+        };
+      }
+    }
+    return {
+      active_categories: ALL_CATEGORIES,
+      alert_sensitivity: 'Medium',
+      min_risk_alert: 60,
+      enable_breaking_alerts: true
+    };
   });
   const [showPrefsModal, setShowPrefsModal] = useState<boolean>(false);
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
+  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const [showAIAssistant, setShowAIAssistant] = useState<boolean>(false);
 
   // --- URL Analysis Studio State ---
   const [urlInput, setUrlInput] = useState<string>('');
@@ -181,9 +200,8 @@ export default function App() {
       const data = await res.json();
       await fetchDashboardData();
       await fetchEmergingAndAlerts();
-      alert(`Ingestion batch completed! Processed ${data.items_ingested} new items from authorized feeds.`);
     } catch (err: any) {
-      alert('Ingestion error: ' + err.message);
+      console.error('Ingestion error:', err.message);
     } finally {
       setIsIngesting(false);
     }
@@ -272,12 +290,17 @@ export default function App() {
   // Save Preferences
   const handleSavePreferences = async () => {
     try {
-      await fetch(`${API_BASE_URL}/user/preferences`, {
+      const res = await fetch(`${API_BASE_URL}/user/preferences`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(userPrefs)
       });
-      setShowPrefsModal(false);
+      if (res.ok) {
+        localStorage.setItem('newsIntel_prefs', JSON.stringify(userPrefs));
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2000);
+        setShowPrefsModal(false);
+      }
     } catch (err) {
       console.log('Error saving preferences:', err);
     }
@@ -361,112 +384,96 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative selection:bg-orange-500 selection:text-white">
-      {/* Complete Non-Interactive Political Map of India */}
-      <IndiaPoliticalMapBg />
+    <div className="min-h-screen bg-[#070707] text-[#f5f5f5] flex flex-col font-sans relative selection:bg-[#F5B544] selection:text-black">
+      <LightRays />
 
-      {/* TOP NAVIGATION BAR */}
-      <header className="bg-slate-900/80 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-40 px-6 py-3.5 shadow-xl relative">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          
-          {/* Logo & Platform Info */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-tr from-indigo-600 to-cyan-500 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-indigo-500/20">
-              <i className="ri-radar-line"></i>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">dEFEND Verification Suite</h1>
-                <span className="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-semibold">
-                  v2.0 Real-Time
-                </span>
-                <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span> Live Ingestion
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Multi-Source Ingestion • Categorization • Time-Window Burstiness • Explainable Risk Scoring
-              </p>
-            </div>
-          </div>
+      <header className="sticky top-0 z-40 bg-[#070707]/50 backdrop-blur-md border-b border-white/[0.05]">
+        <div className="relative mx-auto flex h-[56px] max-w-[1180px] items-center px-5 sm:px-8">
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="flex items-center gap-2.5 text-white"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#F5B544] text-black">
+              <i className="ri-newspaper-line text-[16px]"></i>
+            </span>
+            <span className="text-[16px] font-semibold tracking-[-0.02em]">NewsIntel</span>
+          </button>
 
-          {/* Navigation Tabs */}
-          <div className="flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/60 text-xs font-semibold overflow-x-auto max-w-full">
-            <button
-              onClick={() => setActiveTab('home')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'home' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-home-4-line"></i> Home Screen
-            </button>
-            <button
-              onClick={() => setActiveTab('live-news')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'live-news' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-broadcast-line text-cyan-400"></i> Live News Feed
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping ml-0.5"></span>
-            </button>
-            <button
-              onClick={() => setActiveTab('url-analysis')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'url-analysis' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-links-line"></i> URL Verification
-            </button>
-            <button
-              onClick={() => setActiveTab('emerging')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'emerging' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-pulse-line"></i> Emerging Spikes
-              {liveAlerts.length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('verify')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'verify' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-search-eye-line"></i> dEFEND Heatmap
-            </button>
-            <button
-              onClick={() => setActiveTab('benchmark')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === 'benchmark' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <i className="ri-bar-chart-box-line"></i> Benchmarks
-            </button>
-          </div>
+          <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-7 text-[14px] md:flex">
+            {(
+              [
+                ['home', 'Home'],
+                ['live-news', 'Issues'],
+                ['url-analysis', 'Verify'],
+                ['emerging', 'Spikes'],
+                ['verify', 'Heatmap'],
+                ['benchmark', 'Benchmarks'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`inline-flex items-center gap-1.5 transition ${
+                  activeTab === id ? 'text-white' : 'text-[#a3a3a3] hover:text-white'
+                }`}
+              >
+                {label}
+                {id === 'emerging' && liveAlerts.length > 0 && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5B544]"></span>
+                )}
+              </button>
+            ))}
+          </nav>
 
-          {/* Quick Actions & Command Palette Trigger */}
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setShowCommandPalette(true)}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl transition-all cursor-pointer text-xs flex items-center gap-1.5 shadow-sm"
-              title="Command Palette & Fast Page Switcher (Ctrl+K)"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#cfcfcf] transition hover:bg-white/5 hover:text-white"
+              title="Jump (Ctrl+K)"
             >
-              <i className="ri-command-line text-xs text-indigo-400"></i>
-              <span className="hidden sm:inline font-semibold">Jump</span>
-              <kbd className="text-[10px] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700 text-slate-400 font-mono">⌘K</kbd>
+              <i className="ri-search-line text-lg"></i>
             </button>
             <button
+              type="button"
               onClick={() => setShowPrefsModal(true)}
-              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl transition-all cursor-pointer text-xs flex items-center gap-1.5"
-              title="Dashboard Customization & Preferences"
+              className="hidden h-10 w-10 items-center justify-center rounded-full text-[#cfcfcf] transition hover:bg-white/5 hover:text-white sm:flex"
+              title="Preferences"
             >
-              <i className="ri-settings-4-line text-sm"></i>
+              <i className="ri-settings-3-line text-lg"></i>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('url-analysis')}
+              className="h-10 rounded-full bg-white px-5 text-[14px] font-medium text-black transition hover:bg-[#f3f3f3]"
+            >
+              Analyze
             </button>
           </div>
-
         </div>
+        <nav className="flex gap-5 overflow-x-auto px-5 pb-3 text-[14px] md:hidden">
+          {(
+            [
+              ['home', 'Home'],
+              ['live-news', 'Issues'],
+              ['url-analysis', 'Verify'],
+              ['emerging', 'Spikes'],
+              ['verify', 'Heatmap'],
+              ['benchmark', 'Benchmarks'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`shrink-0 ${activeTab === id ? 'text-white' : 'text-[#a3a3a3]'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       {/* ALERT TICKER BANNER (IF ACTIVE ALERTS) */}
@@ -491,7 +498,7 @@ export default function App() {
       )}
 
       {/* MAIN VIEWPORT */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6 relative z-10">
+      <main className={`relative z-10 flex-1 w-full ${activeTab === 'home' ? '' : 'mx-auto max-w-7xl space-y-6 p-6'}`}>
         {/* ----------------------------------------------------------------- */}
         {/* TAB 1: HOME SCREEN (MISSION CONTROL & OVERVIEW)                   */}
         {/* ----------------------------------------------------------------- */}
@@ -499,389 +506,31 @@ export default function App() {
         {/* TAB 1: HOME SCREEN (WELCOME & SYSTEM STATUS)                      */}
         {/* ----------------------------------------------------------------- */}
         {activeTab === 'home' && (
-          <div className="space-y-8 animate-fadeIn max-w-6xl mx-auto py-2">
-
-            {/* WELCOME HERO BANNER */}
-            <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-indigo-950/40 border border-slate-800 rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden backdrop-blur-md">
-              {/* Subtle ambient lighting accent */}
-              <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-              <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-              <div className="relative z-10 space-y-6">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                    <i className="ri-shield-check-line text-indigo-400"></i>
-                    dEFEND India Fact-Checking Intelligence
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Live Feeds Polling Active
-                  </span>
-                </div>
-
-                <div className="space-y-3 max-w-3xl">
-                  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight">
-                    Welcome to <span className="bg-gradient-to-r from-indigo-400 via-cyan-400 to-sky-300 bg-clip-text text-transparent">dEFEND Hub</span>
-                  </h1>
-                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-                    Automated real-time news aggregation, cross-source fact-checking, and explainable AI misinformation verification across Indian national and regional press.
-                  </p>
-                </div>
-
-                {/* Primary Quick Start Action Buttons */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    onClick={() => setActiveTab('live-news')}
-                    className="px-6 py-3 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-bold text-sm rounded-2xl shadow-xl shadow-cyan-600/25 transition-all flex items-center gap-2.5 cursor-pointer transform hover:-translate-y-0.5"
-                  >
-                    <i className="ri-broadcast-line text-lg"></i>
-                    <span>Browse Live News Feed</span>
-                    <span className="bg-cyan-950/60 text-cyan-200 text-xs px-2 py-0.5 rounded-full border border-cyan-400/30">
-                      {newsArticles.length} Live
-                    </span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('url-analysis')}
-                    className="px-6 py-3 bg-slate-800/90 hover:bg-slate-700 text-white font-bold text-sm rounded-2xl border border-slate-700/80 shadow-lg transition-all flex items-center gap-2.5 cursor-pointer transform hover:-translate-y-0.5"
-                  >
-                    <i className="ri-links-line text-indigo-400 text-lg"></i>
-                    <span>Verify a News URL / Claim</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab('emerging')}
-                    className="px-5 py-3 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white font-medium text-sm rounded-2xl border border-slate-800 transition-all flex items-center gap-2 cursor-pointer"
-                  >
-                    <i className="ri-pulse-line text-amber-400"></i>
-                    <span>Emerging Spikes</span>
-                    {liveAlerts.length > 0 && (
-                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* FOCUSED STATS & HOW MANY NEWS FETCHED */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Stat 1: Total News Fetched (Hero Metric) */}
-              <div 
-                onClick={() => setActiveTab('live-news')}
-                className="bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-6 transition-all duration-300 shadow-lg group cursor-pointer relative overflow-hidden"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                    <i className="ri-newspaper-line"></i>
-                  </div>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                    Auto-polling (5s)
-                  </span>
-                </div>
-                <div className="mt-5 space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total News Fetched</p>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-4xl font-black text-white tracking-tight">
-                      {pipelineStats?.total_articles || newsArticles.length}
-                    </h3>
-                    <span className="text-xs font-bold text-slate-400">articles indexed</span>
-                  </div>
-                  <p className="text-xs text-slate-400 pt-1">
-                    Continuously harvested, deduplicated, and categorized across Indian news bureaus.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-cyan-400 group-hover:text-cyan-300">
-                  <span>Explore full news feed</span>
-                  <i className="ri-arrow-right-line group-hover:translate-x-1 transition-transform"></i>
-                </div>
-              </div>
-
-              {/* Stat 2: Active Ingestion Feeds */}
-              <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-6 shadow-lg relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-2xl">
-                    <i className="ri-global-line"></i>
-                  </div>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Operational
-                  </span>
-                </div>
-                <div className="mt-5 space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingestion Sources</p>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-4xl font-black text-white tracking-tight">
-                      {pipelineStats?.active_sources || 25}
-                    </h3>
-                    <span className="text-xs font-bold text-slate-400">live channels</span>
-                  </div>
-                  <p className="text-xs text-slate-400 pt-1">
-                    Multi-publisher RSS feeds, GDELT India stream, Reddit communities, and news APIs.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                  <span>National, Politics, Sports, Tech</span>
-                  <i className="ri-check-double-line text-emerald-400"></i>
-                </div>
-              </div>
-
-              {/* Stat 3: Verification Pipeline Engine */}
-              <div 
-                onClick={() => setActiveTab('url-analysis')}
-                className="bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-6 transition-all duration-300 shadow-lg group cursor-pointer relative overflow-hidden"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                    <i className="ri-brain-line"></i>
-                  </div>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
-                    dEFEND Model
-                  </span>
-                </div>
-                <div className="mt-5 space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Deep Learning Engine</p>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-3xl font-black text-white tracking-tight">
-                      Co-Attention NLI
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-400 pt-1">
-                    Mutual sentence-comment attention heatmaps and evidence-grounded credibility evaluation.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold text-indigo-400 group-hover:text-indigo-300">
-                  <span>Verify custom URL or text</span>
-                  <i className="ri-arrow-right-line group-hover:translate-x-1 transition-transform"></i>
-                </div>
-              </div>
-            </div>
-
-            {/* LIVE INGESTION SOURCES STATUS PANEL */}
-            <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-lg space-y-5">
-              <div className="flex flex-col sm:row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center text-lg">
-                    <i className="ri-broadcast-fill"></i>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      Live Ingestion Sources & Data Pipelines
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Verified real-time news sources feeding the continuous analysis stream
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={fetchSourceStatus}
-                  className="self-start sm:self-auto px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer border border-slate-700/60"
-                >
-                  <i className="ri-refresh-line"></i>
-                  <span>Refresh Status</span>
-                </button>
-              </div>
-
-              {/* 4 Ingestion Source Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* 1. Indian RSS Feeds */}
-                <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">Indian RSS Feeds</span>
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-snug">
-                      The Hindu, Times of India, Indian Express, NDTV, Livemint & PTI.
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                      <i className="ri-check-line"></i> Active
-                    </span>
-                    <span className="text-slate-400 font-mono text-[11px]">
-                      {sourceStatus.rss?.feeds || 15} feeds
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2. GDELT India */}
-                <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">GDELT Project</span>
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-snug">
-                      Global Database of Events, Language, and Tone (India GEO filter).
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                      <i className="ri-check-line"></i> Active
-                    </span>
-                    <span className="text-slate-400 font-mono text-[11px]">Global Stream</span>
-                  </div>
-                </div>
-
-                {/* 3. Reddit India */}
-                {(() => {
-                  const s = sourceStatus.reddit;
-                  const isActive = s?.active;
-                  const isConfigured = s?.configured;
-                  return (
-                    <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-white">Reddit Community</span>
-                          <span className={`w-2.5 h-2.5 rounded-full ${isActive ? 'bg-emerald-400 animate-pulse' : isConfigured ? 'bg-amber-400' : 'bg-slate-600'}`}></span>
-                        </div>
-                        <p className="text-xs text-slate-400 leading-snug">
-                          r/india, r/IndiaSpeaks & verified community discussions.
-                        </p>
-                      </div>
-                      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                        {isActive ? (
-                          <>
-                            <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                              <i className="ri-check-line"></i> Active
-                            </span>
-                            <span className="text-slate-400 font-mono text-[11px]">{s?.articles_total || 0} fetched</span>
-                          </>
-                        ) : isConfigured ? (
-                          <span className="text-amber-400 font-semibold text-[11px]">⚠ Auth required</span>
-                        ) : (
-                          <span className="text-slate-500 text-[11px]">Configurable (.env)</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* 4. NewsAPI India */}
-                {(() => {
-                  const s = sourceStatus.newsapi;
-                  const isActive = s?.active;
-                  const isConfigured = s?.configured;
-                  return (
-                    <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-white">NewsAPI India</span>
-                          <span className={`w-2.5 h-2.5 rounded-full ${isActive ? 'bg-emerald-400 animate-pulse' : isConfigured ? 'bg-amber-400' : 'bg-slate-600'}`}></span>
-                        </div>
-                        <p className="text-xs text-slate-400 leading-snug">
-                          Country=in top headline query stream for national news.
-                        </p>
-                      </div>
-                      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                        {isActive ? (
-                          <>
-                            <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                              <i className="ri-check-line"></i> Active
-                            </span>
-                            <span className="text-slate-400 font-mono text-[11px]">{s?.articles_total || 0} fetched</span>
-                          </>
-                        ) : isConfigured ? (
-                          <span className="text-amber-400 font-semibold text-[11px]">⚠ Auth required</span>
-                        ) : (
-                          <span className="text-slate-500 text-[11px]">Configurable (.env)</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            {/* WHAT WOULD YOU LIKE TO DO? (SIMPLE, ELEGANT USER LAUNCHPAD) */}
-            <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Quick Navigation & Workflows
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div
-                  onClick={() => setActiveTab('live-news')}
-                  className="bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-5 transition-all duration-200 cursor-pointer group shadow-sm flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
-                      <i className="ri-broadcast-line"></i>
-                    </div>
-                    <h4 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                      Live News Feed
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Explore live headlines filtered by Politics, Sports, Entertainment, Tech, and Business with search and risk indicators.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 text-xs font-semibold text-cyan-400 group-hover:text-cyan-300">
-                    <span>Open Live Stream ({newsArticles.length})</span>
-                    <i className="ri-arrow-right-line group-hover:translate-x-1 transition-transform"></i>
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => setActiveTab('url-analysis')}
-                  className="bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-2xl p-5 transition-all duration-200 cursor-pointer group shadow-sm flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
-                      <i className="ri-links-line"></i>
-                    </div>
-                    <h4 className="text-sm font-bold text-white group-hover:text-indigo-300 transition-colors">
-                      URL & Claim Verification
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Submit any article URL or text snippet to scrape claims, verify cross-evidence, and calculate credibility scores.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 text-xs font-semibold text-indigo-400 group-hover:text-indigo-300">
-                    <span>Verify a News URL</span>
-                    <i className="ri-arrow-right-line group-hover:translate-x-1 transition-transform"></i>
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => setActiveTab('emerging')}
-                  className="bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-5 transition-all duration-200 cursor-pointer group shadow-sm flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl group-hover:scale-105 transition-transform">
-                      <i className="ri-pulse-line"></i>
-                    </div>
-                    <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors">
-                      Emerging Anomalies
-                    </h4>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      Detect sudden coverage velocity spikes and temporal burstiness indicating potential disinformation operations.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 text-xs font-semibold text-amber-400 group-hover:text-amber-300">
-                    <span>View Velocity Spikes ({liveAlerts.length})</span>
-                    <i className="ri-arrow-right-line group-hover:translate-x-1 transition-transform"></i>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
+          <HomeView
+            newsArticles={newsArticles}
+            pipelineStats={pipelineStats}
+            sourceStatus={sourceStatus}
+            liveAlerts={liveAlerts}
+            urlInput={urlInput}
+            setUrlInput={setUrlInput}
+            onVerify={(url) => {
+              if (url) handleAnalyzeUrl(url);
+              else handleAnalyzeUrl();
+            }}
+            onNavigate={setActiveTab}
+            onRefreshSources={fetchSourceStatus}
+          />
         )}
 
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 2: DEDICATED LIVE NEWS FEED (FULL STREAM & FILTERING)        */}
-        {/* ----------------------------------------------------------------- */}
         {activeTab === 'live-news' && (
           <div className="space-y-6 animate-fadeIn">
 
             {/* Quick Breadcrumb */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#141414]/75 border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-slate-400">
                 <button
                   onClick={() => setActiveTab('home')}
-                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-3 py-1 rounded-xl border border-slate-700/60"
+                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-[#1c1c1c] hover:bg-[#242424] px-3 py-1 rounded-xl border border-white/10"
                 >
                   <i className="ri-home-4-line text-indigo-400"></i> ← Back to Home
                 </button>
@@ -896,7 +545,7 @@ export default function App() {
                 <button
                   onClick={handleTriggerIngest}
                   disabled={isIngesting}
-                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 bg-[#F5B544] hover:bg-[#ffc45a] text-black rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <i className={`ri-refresh-line ${isIngesting ? 'animate-spin' : ''}`}></i>
                   {isIngesting ? 'Fetching...' : 'Fetch Now'}
@@ -905,7 +554,7 @@ export default function App() {
             </div>
 
             {/* Ingestion & Filter Controls Bar */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-md">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 space-y-4 shadow-md">
               <div className="flex flex-col md:flex-row items-center justify-between gap-3">
                 
                 {/* Search Bar */}
@@ -916,7 +565,7 @@ export default function App() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search news, topics, keywords or entities..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-all"
+                    className="w-full bg-[#0c0c0c] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[#F5B544] transition-all"
                   />
                   {searchQuery && (
                     <button
@@ -936,7 +585,7 @@ export default function App() {
                   <button
                     onClick={handleTriggerIngest}
                     disabled={isIngesting}
-                    className="px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 bg-gradient-to-r from-[#F5B544] to-[#e0a03a] text-black rounded-xl text-xs font-semibold shadow-md shadow-black/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {isIngesting ? (
                       <>
@@ -961,8 +610,8 @@ export default function App() {
                     onClick={() => setSelectedCategory(cat)}
                     className={`px-3 py-1 rounded-xl text-xs font-medium transition-all shrink-0 cursor-pointer ${
                       selectedCategory === cat
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                        ? 'bg-[#F5B544] text-black shadow-sm'
+                        : 'bg-[#1c1c1c] text-slate-400 hover:bg-[#242424] hover:text-slate-200'
                     }`}
                   >
                     {cat}
@@ -971,13 +620,13 @@ export default function App() {
               </div>
 
               {/* Secondary Filter Dropdowns */}
-              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-800/60 text-xs">
+              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-white/[0.06] text-xs">
                 <div className="flex items-center gap-1.5">
                   <span className="text-slate-500">Risk Filter:</span>
                   <select
                     value={selectedRiskFilter}
                     onChange={(e) => setSelectedRiskFilter(e.target.value)}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-300 focus:outline-none focus:border-indigo-500"
+                    className="bg-[#0c0c0c] border border-white/[0.08] rounded-lg px-2.5 py-1 text-slate-300 focus:outline-none focus:border-[#F5B544]"
                   >
                     <option value="All">All Risk Levels</option>
                     <option value="LOW RISK">Low Risk Only</option>
@@ -992,7 +641,7 @@ export default function App() {
                   <select
                     value={selectedSentimentFilter}
                     onChange={(e) => setSelectedSentimentFilter(e.target.value)}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-300 focus:outline-none focus:border-indigo-500"
+                    className="bg-[#0c0c0c] border border-white/[0.08] rounded-lg px-2.5 py-1 text-slate-300 focus:outline-none focus:border-[#F5B544]"
                   >
                     <option value="All">All Sentiments</option>
                     <option value="POSITIVE">Positive</option>
@@ -1026,7 +675,7 @@ export default function App() {
                 </div>
                 <button
                   onClick={() => setActiveTab('emerging')}
-                  className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-xl shrink-0 cursor-pointer"
+                  className="text-xs bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-200 border border-white/10 px-3 py-1.5 rounded-xl shrink-0 cursor-pointer"
                 >
                   View Statistical Metrics →
                 </button>
@@ -1038,10 +687,14 @@ export default function App() {
               {filteredArticles.map((art) => (
                 <div
                   key={art.id}
-                  className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 hover:shadow-lg hover:shadow-indigo-950/20 group"
+                  onClick={() => art.url && window.open(art.url, '_blank')}
+                  className="bg-[#141414] border border-white/[0.08] hover:border-white/20 rounded-2xl p-3 flex flex-col justify-between transition-all duration-200 hover:shadow-lg hover:shadow-indigo-950/20 group cursor-pointer"
                 >
                   <div className="space-y-3">
-                    
+                    <div className="relative h-[168px] overflow-hidden rounded-[16px] bg-[#101010]">
+                      <NewsPhoto story={art} alt={art.title || "News photo"} />
+                    </div>
+                    <div className="space-y-3 px-2">
                     {/* Card Badges Row */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getCategoryColor(art.category)}`}>
@@ -1061,7 +714,7 @@ export default function App() {
                     </p>
 
                     {/* Sentiment & Entity Tags */}
-                    <div className="space-y-1.5 pt-2 border-t border-slate-800/60 text-[11px]">
+                    <div className="space-y-1.5 pt-2 border-t border-white/[0.06] text-[11px]">
                       <div className="flex items-center justify-between text-slate-400">
                         <span className="flex items-center gap-1">
                           <i className={`ri-${art.sentiment?.label === 'POSITIVE' ? 'emotion-happy-line text-emerald-400' : art.sentiment?.label === 'NEGATIVE' ? 'emotion-unhappy-line text-rose-400' : 'emotion-normal-line text-slate-400'}`}></i>
@@ -1076,21 +729,22 @@ export default function App() {
                       {art.topics && art.topics.length > 0 && (
                         <div className="flex items-center gap-1.5 flex-wrap pt-1">
                           {art.topics.slice(0, 3).map((topic: string, i: number) => (
-                            <span key={i} className="text-[10px] bg-slate-800/80 text-slate-400 px-1.5 py-0.5 rounded">
+                            <span key={i} className="text-[10px] bg-[#1c1c1c] text-slate-400 px-1.5 py-0.5 rounded">
                               {topic}
                             </span>
                           ))}
                         </div>
                       )}
                     </div>
-
+                    </div>
                   </div>
 
                   {/* Enhanced Card-Level Multi-Action Traversal Toolbar */}
-                  <div className="mt-4 pt-3 border-t border-slate-800 space-y-2 text-xs">
+                  <div className="mt-4 px-2 pb-2 pt-3 border-t border-white/[0.08] space-y-2 text-xs">
                     <div className="flex items-center justify-between text-[11px]">
                       <button
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setSelectedCategory(art.category);
                           setActiveTab('emerging');
                         }}
@@ -1105,6 +759,7 @@ export default function App() {
                         href={art.url || '#'}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="text-slate-500 hover:text-slate-300 flex items-center gap-1 transition-colors"
                       >
                         <i className="ri-external-link-line"></i> Source
@@ -1113,11 +768,12 @@ export default function App() {
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           handleAnalyzeUrl(art.url || 'https://news.org/demo-venus');
                           setActiveTab('url-analysis');
                         }}
-                        className="py-1.5 px-2.5 bg-slate-800/80 hover:bg-slate-800 hover:border-cyan-500/40 border border-slate-700/60 rounded-xl text-slate-300 hover:text-cyan-300 font-semibold text-[11px] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                        className="py-1.5 px-2.5 bg-[#1c1c1c] hover:bg-[#242424] hover:border-cyan-500/40 border border-white/10 rounded-xl text-slate-300 hover:text-cyan-300 font-semibold text-[11px] transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                         title="Open this article in the automated URL & Evidence Analysis Studio"
                       >
                         <i className="ri-links-line text-cyan-400"></i>
@@ -1144,7 +800,7 @@ export default function App() {
             </div>
 
             {filteredArticles.length === 0 && (
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-3">
+              <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-12 text-center text-slate-400 space-y-3">
                 <i className="ri-inbox-line text-4xl text-slate-600"></i>
                 <h3 className="text-sm font-semibold text-slate-300">No articles match the selected filters</h3>
                 <p className="text-xs text-slate-500">Try adjusting your category selection, search terms, or risk filters.</p>
@@ -1155,7 +811,7 @@ export default function App() {
                     setSelectedSentimentFilter('All');
                     setSearchQuery('');
                   }}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs rounded-xl cursor-pointer"
+                  className="px-4 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-white text-xs rounded-xl cursor-pointer"
                 >
                   Reset Filters
                 </button>
@@ -1172,11 +828,11 @@ export default function App() {
           <div className="space-y-6 animate-fadeIn">
 
             {/* Quick Breadcrumb & Traversal Ribbon */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#141414]/75 border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-slate-400">
                 <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-3 py-1 rounded-xl border border-slate-700/60"
+                  onClick={() => setActiveTab('home')}
+                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-[#1c1c1c] hover:bg-[#242424] px-3 py-1 rounded-xl border border-white/10"
                 >
                   <i className="ri-arrow-left-line text-indigo-400"></i> ← Back to News Intelligence
                 </button>
@@ -1188,13 +844,13 @@ export default function App() {
                 <span className="text-slate-500 font-medium hidden sm:inline">Jump to:</span>
                 <button
                   onClick={() => setActiveTab('emerging')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-pulse-line text-amber-400"></i> Emerging Spikes ({liveAlerts.length})
                 </button>
                 <button
                   onClick={() => setActiveTab('verify')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-brain-line text-purple-400"></i> Co-Attention Heatmap
                 </button>
@@ -1202,7 +858,7 @@ export default function App() {
             </div>
             
             {/* Header Description */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
                   <i className="ri-terminal-window-line"></i> Automated URL Verification Engine
@@ -1222,12 +878,12 @@ export default function App() {
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="Paste article URL (e.g. https://news.org/article-slug)..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-all"
+                  className="flex-1 bg-[#0c0c0c] border border-white/[0.08] rounded-xl px-4 py-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-[#F5B544] transition-all"
                 />
                 <button
                   onClick={() => handleAnalyzeUrl()}
                   disabled={urlLoading}
-                  className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+                  className="px-6 py-3 bg-[#F5B544] hover:bg-[#ffc45a] text-black font-semibold text-xs rounded-xl shadow-lg shadow-black/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   {urlLoading ? (
                     <>
@@ -1242,28 +898,28 @@ export default function App() {
               </div>
 
               {/* Preset Sample URLs for One-Click Testing */}
-              <div className="pt-2 border-t border-slate-800/80">
+              <div className="pt-2 border-t border-white/[0.08]">
                 <span className="text-[11px] text-slate-500 font-semibold block mb-2">
                   Or test with verified research samples:
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => handleAnalyzeUrl('https://news.org/demo-venus')}
-                    className="text-left px-3 py-1.5 bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700/60 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="text-left px-3 py-1.5 bg-[#1c1c1c] hover:bg-[#242424] text-slate-300 border border-white/10 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <span className="w-2 h-2 rounded-full bg-rose-400"></span>
                     <strong>Venus Atmospheric Pressure Claim</strong> (Contradicted Rumor)
                   </button>
                   <button
                     onClick={() => handleAnalyzeUrl('https://news.org/demo-quantum')}
-                    className="text-left px-3 py-1.5 bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700/60 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="text-left px-3 py-1.5 bg-[#1c1c1c] hover:bg-[#242424] text-slate-300 border border-white/10 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
                     <strong>NIST Post-Quantum Cryptography</strong> (Verified Official)
                   </button>
                   <button
                     onClick={() => handleAnalyzeUrl('https://news.org/demo-cyber')}
-                    className="text-left px-3 py-1.5 bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700/60 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="text-left px-3 py-1.5 bg-[#1c1c1c] hover:bg-[#242424] text-slate-300 border border-white/10 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
                     <strong>Enterprise Firewall Zero-Day</strong> (Security Advisory)
@@ -1277,8 +933,8 @@ export default function App() {
               <div className="space-y-6 animate-fadeIn">
                 
                 {/* 1. Risk Score Overview & Verdict Banner */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Automated Content Assessment
@@ -1318,7 +974,7 @@ export default function App() {
                   </div>
 
                   {/* Summary Verdict Note */}
-                  <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 flex items-start gap-2">
+                  <div className="bg-[#0c0c0c]/80 border border-white/[0.08] rounded-xl p-3 text-xs text-slate-300 flex items-start gap-2">
                     <i className="ri-information-line text-indigo-400 text-sm mt-0.5 shrink-0"></i>
                     <div>
                       <strong className="text-white">Explainable Assessment:</strong> {urlResult.risk_assessment?.summary_verdict}
@@ -1332,7 +988,7 @@ export default function App() {
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {urlResult.risk_assessment?.breakdown?.map((factor: any, idx: number) => (
-                        <div key={idx} className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                        <div key={idx} className="bg-[#0c0c0c]/80 border border-white/[0.08] rounded-xl p-3 space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold text-slate-200">{factor.factor}</span>
                             <span className="font-bold text-slate-400">
@@ -1341,7 +997,7 @@ export default function App() {
                           </div>
                           
                           {/* Progress Bar */}
-                          <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                          <div className="w-full bg-[#1c1c1c] rounded-full h-1.5 overflow-hidden">
                             <div
                               className={`h-1.5 rounded-full transition-all duration-500 ${
                                 factor.score / factor.max_score > 0.6 ? 'bg-rose-500' :
@@ -1362,7 +1018,7 @@ export default function App() {
                 </div>
 
                 {/* 2. Automated Content Summary */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+                <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                       <i className="ri-file-list-3-line text-cyan-400"></i> Automated Content Summarization
@@ -1372,7 +1028,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 italic">
+                  <p className="text-xs text-slate-300 leading-relaxed bg-[#0c0c0c]/70 p-3 rounded-xl border border-white/[0.08] italic">
                     "{urlResult.summary?.executive_summary}"
                   </p>
 
@@ -1387,7 +1043,7 @@ export default function App() {
                 </div>
 
                 {/* 3. Extracted Claims & Grounded Evidence Verification */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                       <i className="ri-shield-cross-line text-purple-400"></i> Extracted Claims & Evidence Corroboration
@@ -1395,7 +1051,7 @@ export default function App() {
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                       urlResult.claims_and_evidence?.overall_verdict === 'CONTRADICTED' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
                       urlResult.claims_and_evidence?.overall_verdict === 'SUPPORTED' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-                      'bg-slate-800 text-slate-400 border-slate-700'
+                      'bg-[#1c1c1c] text-slate-400 border-white/10'
                     }`}>
                       Overall: {urlResult.claims_and_evidence?.overall_verdict}
                     </span>
@@ -1405,7 +1061,7 @@ export default function App() {
                     {urlResult.claims_and_evidence?.extracted_claims?.map((claimItem: any, idx: number) => (
                       <div
                         key={idx}
-                        className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2.5"
+                        className="bg-[#0c0c0c] border border-white/[0.08] rounded-xl p-4 space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
@@ -1420,7 +1076,7 @@ export default function App() {
                           <span className={`text-[10px] font-bold px-2 py-1 rounded-lg shrink-0 ${
                             claimItem.verdict === 'CONTRADICTED' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
                             claimItem.verdict === 'SUPPORTED' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
-                            'bg-slate-800 text-slate-400 border border-slate-700'
+                            'bg-[#1c1c1c] text-slate-400 border border-white/10'
                           }`}>
                             {claimItem.verdict}
                           </span>
@@ -1428,7 +1084,7 @@ export default function App() {
 
                         {/* Matched Evidence Passage */}
                         {claimItem.matched_evidence ? (
-                          <div className="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1">
+                          <div className="bg-[#141414]/90 border border-white/[0.08] rounded-lg p-2.5 text-[11px] space-y-1">
                             <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold">
                               <span>
                                 <i className="ri-book-open-line text-cyan-400"></i> Evidence Source: {claimItem.matched_evidence.source}
@@ -1458,7 +1114,7 @@ export default function App() {
             )}
 
             {!urlResult && !urlLoading && (
-              <div className="bg-slate-900 border border-slate-800 border-dashed rounded-2xl p-12 text-center text-slate-500 space-y-2">
+              <div className="bg-[#141414] border border-white/[0.08] border-dashed rounded-2xl p-12 text-center text-slate-500 space-y-2">
                 <i className="ri-links-line text-4xl text-slate-600"></i>
                 <h3 className="text-sm font-semibold text-slate-300">Ready for URL Verification</h3>
                 <p className="text-xs max-w-md mx-auto">
@@ -1477,11 +1133,11 @@ export default function App() {
           <div className="space-y-6 animate-fadeIn">
 
             {/* Quick Breadcrumb & Traversal Ribbon */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#141414]/75 border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-slate-400">
                 <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-3 py-1 rounded-xl border border-slate-700/60"
+                  onClick={() => setActiveTab('home')}
+                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-[#1c1c1c] hover:bg-[#242424] px-3 py-1 rounded-xl border border-white/10"
                 >
                   <i className="ri-arrow-left-line text-indigo-400"></i> ← Back to News Intelligence
                 </button>
@@ -1493,20 +1149,20 @@ export default function App() {
                 <span className="text-slate-500 font-medium hidden sm:inline">Jump to:</span>
                 <button
                   onClick={() => setActiveTab('url-analysis')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-links-line text-cyan-400"></i> URL Studio
                 </button>
                 <button
                   onClick={() => setActiveTab('verify')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-brain-line text-purple-400"></i> Co-Attention Heatmap
                 </button>
               </div>
             </div>
             
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
                   <i className="ri-pulse-line"></i> Time-Window & Statistical Burstiness Engine
@@ -1528,8 +1184,8 @@ export default function App() {
                 return (
                   <div
                     key={cat}
-                    className={`bg-slate-900 border rounded-2xl p-4 space-y-3 ${
-                      isSurging ? 'border-amber-500/50 bg-amber-950/10' : 'border-slate-800'
+                    className={`bg-[#141414] border rounded-2xl p-4 space-y-3 ${
+                      isSurging ? 'border-amber-500/50 bg-amber-950/10' : 'border-white/[0.08]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -1546,13 +1202,13 @@ export default function App() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                      <div className="bg-slate-950/70 p-2 rounded-xl">
+                      <div className="bg-[#0c0c0c]/80 p-2 rounded-xl">
                         <span className="text-[10px] text-slate-500 block">1h Velocity</span>
                         <span className="font-bold text-white text-sm">
                           {cluster ? cluster.velocity_1h : '6.0'} <span className="text-[10px] text-slate-400 font-normal">art/hr</span>
                         </span>
                       </div>
-                      <div className="bg-slate-950/70 p-2 rounded-xl">
+                      <div className="bg-[#0c0c0c]/80 p-2 rounded-xl">
                         <span className="text-[10px] text-slate-500 block">Z-Score Spike</span>
                         <span className={`font-bold text-sm ${isSurging ? 'text-amber-400' : 'text-slate-400'}`}>
                           {cluster ? `+${cluster.z_score}σ` : '+0.2σ'}
@@ -1561,7 +1217,7 @@ export default function App() {
                     </div>
 
                     {cluster && cluster.recent_headlines?.length > 0 && (
-                      <div className="pt-2 border-t border-slate-800 text-[11px]">
+                      <div className="pt-2 border-t border-white/[0.08] text-[11px]">
                         <span className="text-[10px] text-slate-500 font-semibold block mb-1">Recent Cluster Lead:</span>
                         <p className="text-slate-300 line-clamp-1 italic">
                           "{cluster.recent_headlines[0]}"
@@ -1574,7 +1230,7 @@ export default function App() {
             </div>
 
             {/* Live Alerts & Incident Log */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <i className="ri-notification-3-line text-amber-400"></i> Real-Time Alerts & Incident Log ({liveAlerts.length})
@@ -1586,7 +1242,7 @@ export default function App() {
                 {liveAlerts.map((alert) => (
                   <div
                     key={alert.id}
-                    className="bg-slate-950 border border-slate-800/80 rounded-xl p-3.5 flex items-start gap-3"
+                    className="bg-[#0c0c0c] border border-white/[0.08] rounded-xl p-3.5 flex items-start gap-3"
                   >
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${
                       alert.type === 'CRITICAL_MISINFORMATION' ? 'bg-rose-500/20 text-rose-400' :
@@ -1625,29 +1281,29 @@ export default function App() {
         {activeTab === 'verify' && (
           <div className="space-y-5 animate-fadeIn">
             {/* Quick Breadcrumb & Traversal Ribbon */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#141414]/75 border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-slate-400">
                 <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-3 py-1 rounded-xl border border-slate-700/60"
+                  onClick={() => setActiveTab('home')}
+                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-[#1c1c1c] hover:bg-[#242424] px-3 py-1 rounded-xl border border-white/10"
                 >
                   <i className="ri-arrow-left-line text-indigo-400"></i> ← Back to News Intelligence
                 </button>
                 <span className="text-slate-600">/</span>
-                <span className="text-purple-400 font-bold">dEFEND Neural Co-Attention Heatmap Studio</span>
+                <span className="text-purple-400 font-bold">Neural Co-Attention Heatmap Studio</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-slate-500 font-medium hidden sm:inline">Jump to:</span>
                 <button
                   onClick={() => setActiveTab('url-analysis')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-links-line text-cyan-400"></i> URL Studio
                 </button>
                 <button
                   onClick={() => setActiveTab('benchmark')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-bar-chart-box-line text-emerald-400"></i> Benchmarks
                 </button>
@@ -1660,7 +1316,7 @@ export default function App() {
             <div className="lg:col-span-5 space-y-5">
               
               {/* Demo Mode Samples */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+              <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                     <i className="ri-flashlight-line text-amber-400"></i> Research Samples (FakeNewsNet)
@@ -1677,7 +1333,7 @@ export default function App() {
                       className={`text-left p-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
                         selectedDemoId === sample.id
                           ? 'bg-indigo-950/60 border-indigo-500/50 text-indigo-200 font-medium'
-                          : 'bg-slate-800/40 border-slate-800 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                          : 'bg-[#1c1c1c]/40 border-white/[0.08] text-slate-400 hover:bg-[#242424] hover:text-slate-200'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
@@ -1693,7 +1349,7 @@ export default function App() {
               </div>
 
               {/* Text Input Form */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
                     <i className="ri-article-line text-indigo-400"></i> News Article Sentences
@@ -1703,7 +1359,7 @@ export default function App() {
                     value={articleContent}
                     onChange={(e) => setArticleContent(e.target.value)}
                     placeholder="Paste article text here to compute sentence co-attention weights..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-all"
+                    className="w-full bg-[#0c0c0c] border border-white/[0.08] rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-[#F5B544] transition-all"
                   />
                 </div>
 
@@ -1716,14 +1372,14 @@ export default function App() {
                     value={userComments}
                     onChange={(e) => setUserComments(e.target.value)}
                     placeholder="Paste social comments or tweet replies here..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-all"
+                    className="w-full bg-[#0c0c0c] border border-white/[0.08] rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-[#F5B544] transition-all"
                   />
                 </div>
 
                 <button
                   onClick={handleVerifyAnalyze}
                   disabled={verifyLoading}
-                  className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full py-3 bg-[#F5B544] hover:bg-[#ffc45a] text-black font-semibold text-sm rounded-xl shadow-lg shadow-black/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {verifyLoading ? (
                     <>
@@ -1742,8 +1398,8 @@ export default function App() {
             {/* Right Column: Attention Heatmap & Verification Results */}
             <div className="lg:col-span-7 space-y-5">
               {!verifyResult && !verifyLoading && (
-                <div className="bg-slate-900 border border-slate-800 border-dashed rounded-2xl p-12 text-center flex flex-col items-center justify-center min-h-[450px]">
-                  <div className="w-16 h-16 bg-slate-800/50 rounded-2xl flex items-center justify-center text-slate-500 text-3xl mb-4">
+                <div className="bg-[#141414] border border-white/[0.08] border-dashed rounded-2xl p-12 text-center flex flex-col items-center justify-center min-h-[450px]">
+                  <div className="w-16 h-16 bg-[#1c1c1c]/50 rounded-2xl flex items-center justify-center text-slate-500 text-3xl mb-4">
                     <i className="ri-cpu-line"></i>
                   </div>
                   <h3 className="text-base font-semibold text-slate-300">Ready for Analysis</h3>
@@ -1762,10 +1418,10 @@ export default function App() {
                       : 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
                   }`}>
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">dEFEND Baseline Prediction</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">Baseline Prediction</span>
                       <div className="flex items-center gap-3 mt-1">
                         <h2 className="text-2xl font-extrabold">{verifyResult.baseline_defend.prediction} NEWS</h2>
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-900/60 border border-current">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#141414]/75 border border-current">
                           {verifyResult.baseline_defend.confidence}% Model Confidence
                         </span>
                       </div>
@@ -1778,7 +1434,7 @@ export default function App() {
                             ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                             : verifyResult.proposed_evidence_verification.overall_verdict === 'SUPPORTED'
                             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            : 'bg-slate-800 text-slate-300 border border-slate-700'
+                            : 'bg-[#1c1c1c] text-slate-300 border border-white/10'
                         }`}>
                           {verifyResult.proposed_evidence_verification.overall_verdict}
                         </span>
@@ -1787,7 +1443,7 @@ export default function App() {
                   </div>
 
                   {/* Sentence Attention Heatmap */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                  <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                         <i className="ri-fire-line text-rose-400"></i> Sentence Attention Heatmap
@@ -1807,7 +1463,7 @@ export default function App() {
                               borderColor: `rgba(99, 102, 241, ${alpha * 0.5})`
                             }}
                           >
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-950/60 text-indigo-300 shrink-0">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#0c0c0c]/70 text-indigo-300 shrink-0">
                               S{idx + 1} ({Math.round(item.attention_weight * 100)}%)
                             </span>
                             <span className="text-slate-200">{item.sentence}</span>
@@ -1819,7 +1475,7 @@ export default function App() {
 
                   {/* Comment Attention Highlights */}
                   {verifyResult.baseline_defend.comment_highlights.length > 0 && (
-                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                    <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-3">
                       <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                         <i className="ri-chat-check-line text-cyan-400"></i> Social Comment Attention Weights
                       </span>
@@ -1827,7 +1483,7 @@ export default function App() {
                         {verifyResult.baseline_defend.comment_highlights.map((c: any, idx: number) => (
                           <div
                             key={idx}
-                            className="p-2.5 rounded-xl border border-slate-800 bg-slate-950/60 text-xs flex items-center justify-between gap-3"
+                            className="p-2.5 rounded-xl border border-white/[0.08] bg-[#0c0c0c]/70 text-xs flex items-center justify-between gap-3"
                           >
                             <span className="text-slate-300">{c.comment}</span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
@@ -1840,11 +1496,11 @@ export default function App() {
                   )}
 
                   {/* Natural Language Explanation Card */}
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                  <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-2">
                     <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                       <i className="ri-chat-quote-line text-emerald-400"></i> Multi-Source Grounded Explanation
                     </span>
-                    <div className="bg-slate-950/80 p-4 rounded-xl border border-slate-800 text-xs text-slate-300 whitespace-pre-line leading-relaxed">
+                    <div className="bg-[#0c0c0c]/80 p-4 rounded-xl border border-white/[0.08] text-xs text-slate-300 whitespace-pre-line leading-relaxed">
                       {verifyResult.final_explanation}
                     </div>
                   </div>
@@ -1864,11 +1520,11 @@ export default function App() {
           <div className="space-y-6 animate-fadeIn">
 
             {/* Quick Breadcrumb & Traversal Ribbon */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-[#141414]/75 border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-slate-400">
                 <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-3 py-1 rounded-xl border border-slate-700/60"
+                  onClick={() => setActiveTab('home')}
+                  className="text-slate-300 hover:text-white flex items-center gap-1.5 font-bold transition-colors cursor-pointer bg-[#1c1c1c] hover:bg-[#242424] px-3 py-1 rounded-xl border border-white/10"
                 >
                   <i className="ri-arrow-left-line text-indigo-400"></i> ← Back to News Intelligence
                 </button>
@@ -1880,24 +1536,24 @@ export default function App() {
                 <span className="text-slate-500 font-medium hidden sm:inline">Jump to:</span>
                 <button
                   onClick={() => setActiveTab('url-analysis')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-links-line text-cyan-400"></i> URL Studio
                 </button>
                 <button
                   onClick={() => setActiveTab('verify')}
-                  className="px-3 py-1 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-slate-700/60"
+                  className="px-3 py-1 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 rounded-xl transition-all cursor-pointer flex items-center gap-1 border border-white/10"
                 >
                   <i className="ri-brain-line text-purple-400"></i> Co-Attention Heatmap
                 </button>
               </div>
             </div>
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-bold text-white">Empirical Evaluation & Performance Gains</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Benchmark comparison of Generic Baseline, dEFEND (KDD 2019 Base), and the Proposed Evidence Verification System.
+                    Benchmark comparison of Generic Baseline, Neural Co-Attention (KDD 2019 Base), and the Proposed Evidence Verification System.
                   </p>
                 </div>
                 <span className="text-xs bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-3 py-1 rounded-full font-semibold">
@@ -1909,7 +1565,7 @@ export default function App() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-slate-800 text-slate-400 font-semibold">
+                    <tr className="border-b border-white/[0.08] text-slate-400 font-semibold">
                       <th className="py-3 px-4">Model Pipeline</th>
                       <th className="py-3 px-4">Accuracy</th>
                       <th className="py-3 px-4">Precision</th>
@@ -1944,10 +1600,10 @@ export default function App() {
             </div>
 
             {/* Architecture Dataflow Diagram */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-4">
               <h3 className="text-base font-bold text-white">System Dataflow Architecture</h3>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div className="bg-[#0c0c0c] p-4 rounded-xl border border-white/[0.08] space-y-2">
                   <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold">1</div>
                   <h4 className="font-bold text-white">Data Ingestion</h4>
                   <p className="text-slate-400 text-[11px]">
@@ -1955,7 +1611,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div className="bg-[#0c0c0c] p-4 rounded-xl border border-white/[0.08] space-y-2">
                   <div className="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold">2</div>
                   <h4 className="font-bold text-white">NLP & Categorization</h4>
                   <p className="text-slate-400 text-[11px]">
@@ -1963,7 +1619,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div className="bg-[#0c0c0c] p-4 rounded-xl border border-white/[0.08] space-y-2">
                   <div className="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold">3</div>
                   <h4 className="font-bold text-white">Claim Verification</h4>
                   <p className="text-slate-400 text-[11px]">
@@ -1971,7 +1627,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <div className="bg-[#0c0c0c] p-4 rounded-xl border border-white/[0.08] space-y-2">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">4</div>
                   <h4 className="font-bold text-white">Explainable Risk Engine</h4>
                   <p className="text-slate-400 text-[11px]">
@@ -1989,8 +1645,8 @@ export default function App() {
       {/* DASHBOARD PREFERENCES MODAL */}
       {showPrefsModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <i className="ri-settings-4-line text-indigo-400"></i> Dashboard Preferences
               </h3>
@@ -2013,7 +1669,7 @@ export default function App() {
                   return (
                     <label
                       key={cat}
-                      className="flex items-center gap-2 text-xs text-slate-300 bg-slate-950 p-2 rounded-xl border border-slate-800/80 cursor-pointer"
+                      className="flex items-center gap-2 text-xs text-slate-300 bg-[#0c0c0c] p-2 rounded-xl border border-white/[0.08] cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -2025,7 +1681,7 @@ export default function App() {
                             : current.filter((c: string) => c !== cat);
                           setUserPrefs({ ...userPrefs, active_categories: updated });
                         }}
-                        className="rounded border-slate-700 text-indigo-600 focus:ring-indigo-500"
+                        className="rounded border-white/10 text-indigo-600 focus:ring-indigo-500"
                       />
                       <span>{cat}</span>
                     </label>
@@ -2042,7 +1698,7 @@ export default function App() {
               <select
                 value={userPrefs.alert_sensitivity}
                 onChange={(e) => setUserPrefs({ ...userPrefs, alert_sensitivity: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-[#0c0c0c] border border-white/[0.08] rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-[#F5B544]"
               >
                 <option value="High">High (Notify on any moderate or elevated anomaly)</option>
                 <option value="Medium">Medium (Notify on elevated & critical misinformation)</option>
@@ -2062,20 +1718,25 @@ export default function App() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/[0.08]">
               <button
                 onClick={() => setShowPrefsModal(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl cursor-pointer"
+                className="px-4 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-slate-300 text-xs rounded-xl cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSavePreferences}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-md cursor-pointer"
+                className="px-4 py-2 bg-[#F5B544] hover:bg-[#ffc45a] text-black text-xs font-semibold rounded-xl shadow-md cursor-pointer flex items-center gap-2"
               >
-                Save Preferences
+                <i className="ri-save-line"></i> Save Preferences
               </button>
             </div>
+            {saveSuccess && (
+              <div className="text-center text-xs text-emerald-400 font-medium animate-pulse">
+                ✓ Preferences saved successfully
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2083,14 +1744,14 @@ export default function App() {
       {/* FAST PAGE SWITCHER & COMMAND PALETTE MODAL (CTRL+K) */}
       {showCommandPalette && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-start justify-center pt-20 p-4 animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="bg-[#141414] border border-white/10 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <span className="text-xs font-bold text-white flex items-center gap-2">
                 <i className="ri-compass-3-line text-indigo-400"></i> Fast Page Navigation & Traversal Hub
               </span>
               <button
                 onClick={() => setShowCommandPalette(false)}
-                className="text-slate-500 hover:text-white text-xs bg-slate-800 px-2 py-0.5 rounded-md cursor-pointer"
+                className="text-slate-500 hover:text-white text-xs bg-[#1c1c1c] px-2 py-0.5 rounded-md cursor-pointer"
               >
                 Esc
               </button>
@@ -2098,8 +1759,8 @@ export default function App() {
 
             <div className="space-y-1.5 text-xs">
               <button
-                onClick={() => { setActiveTab('dashboard'); setShowCommandPalette(false); }}
-                className="w-full text-left p-3 rounded-xl bg-slate-950/60 hover:bg-indigo-950/50 hover:border-indigo-500/40 border border-slate-800 text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
+                onClick={() => { setActiveTab('home'); setShowCommandPalette(false); }}
+                className="w-full text-left p-3 rounded-xl bg-[#0c0c0c]/70 hover:bg-indigo-950/50 hover:border-indigo-500/40 border border-white/[0.08] text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
@@ -2115,7 +1776,7 @@ export default function App() {
 
               <button
                 onClick={() => { setActiveTab('url-analysis'); setShowCommandPalette(false); }}
-                className="w-full text-left p-3 rounded-xl bg-slate-950/60 hover:bg-cyan-950/50 hover:border-cyan-500/40 border border-slate-800 text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
+                className="w-full text-left p-3 rounded-xl bg-[#0c0c0c]/70 hover:bg-cyan-950/50 hover:border-cyan-500/40 border border-white/[0.08] text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
@@ -2131,7 +1792,7 @@ export default function App() {
 
               <button
                 onClick={() => { setActiveTab('emerging'); setShowCommandPalette(false); }}
-                className="w-full text-left p-3 rounded-xl bg-slate-950/60 hover:bg-amber-950/50 hover:border-amber-500/40 border border-slate-800 text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
+                className="w-full text-left p-3 rounded-xl bg-[#0c0c0c]/70 hover:bg-amber-950/50 hover:border-amber-500/40 border border-white/[0.08] text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
@@ -2147,14 +1808,14 @@ export default function App() {
 
               <button
                 onClick={() => { setActiveTab('verify'); setShowCommandPalette(false); }}
-                className="w-full text-left p-3 rounded-xl bg-slate-950/60 hover:bg-purple-950/50 hover:border-purple-500/40 border border-slate-800 text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
+                className="w-full text-left p-3 rounded-xl bg-[#0c0c0c]/70 hover:bg-purple-950/50 hover:border-purple-500/40 border border-white/[0.08] text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
                     <i className="ri-brain-line"></i>
                   </div>
                   <div>
-                    <h4 className="font-bold text-white group-hover:text-purple-300">4. dEFEND Neural Co-Attention Heatmap</h4>
+                    <h4 className="font-bold text-white group-hover:text-purple-300">4. Neural Co-Attention Heatmap</h4>
                     <p className="text-[11px] text-slate-400">KDD BiLSTM sentence-comment mutual co-attention analyzer</p>
                   </div>
                 </div>
@@ -2163,7 +1824,7 @@ export default function App() {
 
               <button
                 onClick={() => { setActiveTab('benchmark'); setShowCommandPalette(false); }}
-                className="w-full text-left p-3 rounded-xl bg-slate-950/60 hover:bg-emerald-950/50 hover:border-emerald-500/40 border border-slate-800 text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
+                className="w-full text-left p-3 rounded-xl bg-[#0c0c0c]/70 hover:bg-emerald-950/50 hover:border-emerald-500/40 border border-white/[0.08] text-slate-200 flex items-center justify-between transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
@@ -2179,7 +1840,7 @@ export default function App() {
             </div>
 
             {/* Direct Category Jump */}
-            <div className="pt-2.5 border-t border-slate-800">
+            <div className="pt-2.5 border-t border-white/[0.08]">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-2">
                 Quick Category Filters:
               </span>
@@ -2189,10 +1850,10 @@ export default function App() {
                     key={cat}
                     onClick={() => {
                       setSelectedCategory(cat);
-                      setActiveTab('dashboard');
+                      setActiveTab('home');
                       setShowCommandPalette(false);
                     }}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg text-xs border border-slate-800 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 bg-[#0c0c0c] hover:bg-[#242424] text-slate-300 hover:text-white rounded-lg text-xs border border-white/[0.08] transition-colors cursor-pointer"
                   >
                     {cat}
                   </button>
@@ -2205,9 +1866,106 @@ export default function App() {
       )}
 
       {/* FOOTER */}
-      <footer className="bg-slate-900 border-t border-slate-800 px-6 py-4 text-center text-xs text-slate-500">
-        <p>dEFEND Explainable Fake News Verification & Real-Time Intelligence Platform • KDD Base + Evidence Grounded Verification</p>
+      <footer className="bg-[#141414] border-t border-white/[0.08] px-6 py-4 text-center text-xs text-slate-500">
+        <p>NewsIntel - Real-Time News Intelligence & Verification Platform</p>
       </footer>
+
+      {/* AI ASSISTANT BUTTON (Bottom-Right) */}
+      <button
+        onClick={() => setShowAIAssistant(true)}
+        className="fixed bottom-6 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#F5B544] text-black shadow-lg hover:scale-110 transition-transform"
+        title="AI Assistant"
+      >
+        <i className="ri-robot-line text-xl"></i>
+      </button>
+
+      {/* AI ASSISTANT MODAL */}
+      {showAIAssistant && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl animate-slideUp">
+            <div className="flex items-center justify-between border-b border-white/[0.08] p-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5B544] text-black">
+                  <i className="ri-robot-line text-sm"></i>
+                </span>
+                <h3 className="text-sm font-bold text-white">NewsIntel AI Assistant</h3>
+              </div>
+              <button
+                onClick={() => setShowAIAssistant(false)}
+                className="text-slate-500 hover:text-white"
+              >
+                <i className="ri-close-line text-lg"></i>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="bg-[#0c0c0c] rounded-xl p-4 border border-white/[0.08]">
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Hello! I'm your AI assistant for NewsIntel. I can help you with:
+                </p>
+                <ul className="mt-3 space-y-2 text-xs text-slate-400">
+                  <li className="flex items-start gap-2">
+                    <i className="ri-search-line text-indigo-400 mt-0.5"></i>
+                    <span>Search and analyze news articles</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <i className="ri-shield-check-line text-emerald-400 mt-0.5"></i>
+                    <span>Verify claims and detect misinformation</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <i className="ri-pulse-line text-amber-400 mt-0.5"></i>
+                    <span>Monitor emerging news spikes</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <i className="ri-line-chart-line text-cyan-400 mt-0.5"></i>
+                    <span>Explain risk scores and insights</span>
+                  </li>
+                </ul>
+              </div>
+              <div className="bg-[#0c0c0c] rounded-xl p-4 border border-white/[0.08]">
+                <p className="text-xs text-slate-300 mb-3">Quick Actions</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => { setActiveTab('live-news'); setShowAIAssistant(false); }}
+                    className="px-3 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-xs text-slate-300 rounded-xl border border-white/10 transition-all"
+                  >
+                    <i className="ri-newspaper-line mr-1"></i> Browse News
+                  </button>
+                  <button
+                    onClick={() => { setActiveTab('url-analysis'); setShowAIAssistant(false); }}
+                    className="px-3 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-xs text-slate-300 rounded-xl border border-white/10 transition-all"
+                  >
+                    <i className="ri-links-line mr-1"></i> Verify URL
+                  </button>
+                  <button
+                    onClick={() => { setActiveTab('emerging'); setShowAIAssistant(false); }}
+                    className="px-3 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-xs text-slate-300 rounded-xl border border-white/10 transition-all"
+                  >
+                    <i className="ri-pulse-line mr-1"></i> View Spikes
+                  </button>
+                  <button
+                    onClick={() => { setShowPrefsModal(true); setShowAIAssistant(false); }}
+                    className="px-3 py-2 bg-[#1c1c1c] hover:bg-[#2a2a2a] text-xs text-slate-300 rounded-xl border border-white/10 transition-all"
+                  >
+                    <i className="ri-settings-4-line mr-1"></i> Settings
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="border-t border-white/[0.08] p-4">
+              <div className="flex items-center gap-2 bg-[#0c0c0c] rounded-xl px-3 py-2 border border-white/[0.08]">
+                <input
+                  type="text"
+                  placeholder="Ask me anything..."
+                  className="flex-1 bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none"
+                />
+                <button className="text-[#F5B544] hover:text-[#ffc45a] transition-colors">
+                  <i className="ri-send-plane-fill"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

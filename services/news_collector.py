@@ -4,12 +4,15 @@ Collects from Indian RSS Feeds, authorized APIs (GDELT India, NewsAPI India), Re
 Filters to India-only news, cleans, normalizes, deduplicates, classifies, and runs NLP analysis on every item.
 """
 
+import re
 import sys
 import time
 import json
 import logging
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html import unescape
 from typing import Dict, List, Optional
 import xml.etree.ElementTree as ET
 
@@ -21,6 +24,97 @@ from services.emerging_detector import EmergingDetector
 from services.social_media_collector import SocialMediaCollector
 
 logger = logging.getLogger(__name__)
+
+_IMG_SRC = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
+_MEDIA = "{http://search.yahoo.com/mrss/}"
+_CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
+
+
+def normalize_timestamp(value) -> str:
+    """
+    Normalize any timestamp (ISO string, RFC-822 pubDate, epoch) to an
+    ISO-8601 string so downstream datetime.fromisoformat() never fails.
+    """
+    if not value:
+        return datetime.now(timezone.utc).isoformat()
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(value, tz=timezone.utc).isoformat()
+        except Exception:
+            pass
+    text = str(value).strip()
+    # Already ISO-8601?
+    try:
+        datetime.fromisoformat(text)
+        return text
+    except ValueError:
+        pass
+    # RFC-822 / RFC-2822 (RSS pubDate, NewsData API, etc.)
+    try:
+        dt = parsedate_to_datetime(text)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.isoformat()
+    except Exception:
+        pass
+    return datetime.now(timezone.utc).isoformat()
+
+
+def normalize_image_url(url: str) -> str:
+    """Keep only a fetchable http(s) image address."""
+    if not url:
+        return ""
+    cleaned = unescape(str(url)).replace("&amp;", "&").strip().strip('"').strip("'")
+    if cleaned.startswith("//"):
+        cleaned = "https:" + cleaned
+    if not cleaned.startswith(("http://", "https://")):
+        return ""
+    if cleaned.lower().startswith("data:"):
+        return ""
+    return cleaned
+
+
+def extract_rss_image(item) -> str:
+    """Pull the story photo from media tags, enclosures, or an embedded <img>."""
+    candidates = []
+
+    for tag in item.findall(f"{_MEDIA}content"):
+        url = (tag.get("url") or "").strip()
+        medium = (tag.get("medium") or "").lower()
+        mime = (tag.get("type") or "").lower()
+        if url and (medium in ("", "image") or mime.startswith("image") or not mime):
+            candidates.append(url)
+
+    thumb = item.find(f"{_MEDIA}thumbnail")
+    if thumb is not None and thumb.get("url"):
+        candidates.append(thumb.get("url"))
+
+    enclosure = item.find("enclosure")
+    if enclosure is not None and enclosure.get("url"):
+        mime = (enclosure.get("type") or "").lower()
+        url = enclosure.get("url")
+        if mime.startswith("image") or not mime:
+            candidates.append(url)
+
+    blobs = []
+    for child in (item.find("description"), item.find(f"{_CONTENT}encoded")):
+        if child is None:
+            continue
+        text = child.text or "".join(child.itertext())
+        if text:
+            blobs.append(text)
+
+    for blob in blobs:
+        match = _IMG_SRC.search(unescape(blob))
+        if match:
+            candidates.append(match.group(1))
+
+    for url in candidates:
+        normalized = normalize_image_url(url)
+        if normalized:
+            return normalized
+    return ""
 
 
 class NewsCollector:
@@ -123,7 +217,7 @@ class NewsCollector:
                 title = title_elem.text if title_elem is not None and title_elem.text else ''
                 desc  = desc_elem.text  if desc_elem  is not None and desc_elem.text  else ''
                 link  = link_elem.text  if link_elem  is not None and link_elem.text  else ''
-                pub   = pub_elem.text   if pub_elem   is not None and pub_elem.text   else datetime.now().isoformat()
+                pub   = normalize_timestamp(pub_elem.text) if pub_elem is not None and pub_elem.text else datetime.now(timezone.utc).isoformat()
 
                 clean_title   = self.cleaner.clean_text(title)
                 clean_content = self.cleaner.clean_text(desc)
@@ -135,7 +229,8 @@ class NewsCollector:
                         'source':    source_name,
                         'category':  default_cat,
                         'url':       link.strip() if link else '',
-                        'timestamp': datetime.now().isoformat(),
+                        'image_url': extract_rss_image(item),
+                        'timestamp': pub or datetime.now().isoformat(),
                         '_origin':   'rss',
                     })
 
@@ -173,6 +268,7 @@ class NewsCollector:
                             'source':   art.get('domain', 'GDELT India News'),
                             'category': 'National',
                             'url':      art.get('url', ''),
+                            'image_url': normalize_image_url(art.get('socialimage', '')),
                             'timestamp': datetime.now().isoformat(),
                             '_origin':  'gdelt',
                         })
@@ -302,7 +398,8 @@ class NewsCollector:
             'entities':            entities,
             'topics':              topics,
             'url':                 url,
-            'timestamp':           raw_item.get('timestamp', datetime.now().isoformat()),
+            'image_url':           normalize_image_url(raw_item.get('image_url', '')),
+            'timestamp':           normalize_timestamp(raw_item.get('timestamp')),
             'risk_score':          risk_score,
             'risk_level':          risk_level,
             'badge_color':         badge_color,

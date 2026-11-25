@@ -45,7 +45,10 @@ class EmergingDetector:
 
     def record_event(self, article: Dict):
         """Record newly ingested article into time-window tracker."""
-        now = datetime.fromisoformat(article.get('timestamp', datetime.now().isoformat()))
+        try:
+            now = datetime.fromisoformat(str(article.get('timestamp', '')))
+        except (ValueError, TypeError):
+            now = datetime.now()
         cat = article.get('category', 'National')
         topics = article.get('topics', [])
         article_id = article.get('id', '')
