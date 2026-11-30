@@ -5,6 +5,7 @@ $backendPath = Join-Path $scriptDir "backend"
 $frontendPath = Join-Path $scriptDir "frontend"
 $pythonCandidates = @(
     (Join-Path $scriptDir ".venv312\Scripts\python.exe"),
+    (Join-Path $backendPath ".venv\Scripts\python.exe"),
     (Join-Path $backendPath "venv\Scripts\python.exe")
 )
 $pythonExe = $pythonCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
