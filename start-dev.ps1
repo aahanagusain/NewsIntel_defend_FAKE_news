@@ -9,7 +9,10 @@ $pythonCandidates = @(
 )
 $pythonExe = $pythonCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $pythonExe) {
-    $pythonExe = (Get-Command python -ErrorAction SilentlyContinue).Source
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $pythonExe = $pythonCommand.Source
+    }
 }
 
 if (-not $pythonExe) {
