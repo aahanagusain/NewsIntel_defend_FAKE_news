@@ -25,18 +25,14 @@ Our proposed research system extends dEFEND by:
 
 ### 1. Start Backend API
 ```powershell
-Set-Location backend
-c:\Users\soura\Desktop\Fake-News-Detection-System-main\backend\venv310\Scripts\python.exe app.py
+.\start-dev.ps1
 ```
+- This starts both the backend API and frontend UI. The script uses the workspace `.venv312` when available, otherwise a backend virtualenv or Python on `PATH`.
 - API Endpoint: `http://localhost:5001/api`
 - Health Check: `http://localhost:5001/api/health`
 
-### 2. Start Frontend UI
-```powershell
-Set-Location frontend
-npm run dev
-```
-- UI Interface: `http://localhost:3001`
+### 2. Open Frontend UI
+Visit `http://localhost:3001`.
 
 ---
 

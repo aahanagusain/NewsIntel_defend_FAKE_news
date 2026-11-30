@@ -39,11 +39,6 @@ export const IndiaPoliticalMapBg: React.FC = () => {
         />
       </div>
 
-      {/* Cartographic Badge */}
-      <div className="absolute bottom-4 left-6 pointer-events-none flex items-center gap-2 text-[11px] font-mono text-cyan-300/80 bg-slate-900/75 backdrop-blur-md px-3.5 py-1.5 rounded-lg border border-cyan-500/30 shadow-lg">
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-        <span>INDIA POLITICAL MAP • STATES & UNION TERRITORIES</span>
-      </div>
     </div>
   );
 };
