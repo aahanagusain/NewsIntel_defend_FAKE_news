@@ -3,7 +3,21 @@
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Get-Location }
 $backendPath = Join-Path $scriptDir "backend"
 $frontendPath = Join-Path $scriptDir "frontend"
-$pythonExe = "c:\Users\soura\Desktop\Fake-News-Detection-System-main\backend\venv310\Scripts\python.exe"
+$pythonCandidates = @(
+    (Join-Path $scriptDir ".venv312\Scripts\python.exe"),
+    (Join-Path $backendPath "venv\Scripts\python.exe")
+)
+$pythonExe = $pythonCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $pythonExe) {
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $pythonExe = $pythonCommand.Source
+    }
+}
+
+if (-not $pythonExe) {
+    throw "Python was not found. Install Python or create a project virtual environment."
+}
 
 Write-Host "🚀 Starting dEFEND Backend Server on Port 5001..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:PYTHONPATH='$scriptDir;$backendPath'; cd '$backendPath'; & '$pythonExe' app.py"
