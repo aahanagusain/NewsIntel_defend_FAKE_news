@@ -23,13 +23,17 @@ Our proposed research system extends dEFEND by:
 
 ## 🚀 Quick Start Guide
 
-### 1. Start the Backend and Frontend
+### 1. Start Backend API
 ```powershell
 .\start-dev.ps1
 ```
-- The script uses `.venv312` when available, otherwise a backend virtual environment or Python on `PATH`.
 - API Endpoint: `http://localhost:5001/api`
 - Health Check: `http://localhost:5001/api/health`
+
+### 2. Open the Frontend UI
+```powershell
+Start-Process "http://localhost:3001"
+```
 - UI Interface: `http://localhost:3001`
 
 ---
